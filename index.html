@@ -253,7 +253,7 @@ window.__appReady = true;
 const LOGO = document.getElementById('splashLogo').src;
 { const fav = document.createElement('link'); fav.rel = 'icon'; fav.href = LOGO; document.head.appendChild(fav); }
 let bootDone = false, authResolved = false; const bootT0 = Date.now();
-function hideBoot() { if (bootDone) return; bootDone = true; setTimeout(() => { const b = document.getElementById('boot'); b.classList.add('opacity-0'); setTimeout(() => b.classList.add('hidden'), 500); }, Math.max(0, 1900 - (Date.now() - bootT0))); }
+function hideBoot() { if (bootDone) return; bootDone = true; setTimeout(() => { const b = document.getElementById('boot'); b.classList.add('opacity-0'); setTimeout(() => b.classList.add('hidden'), 500); }, Math.max(0, 900 - (Date.now() - bootT0))); }
 setTimeout(() => { if (!authResolved) { if (window.__say) window.__say('Firebase se connect nahi ho paya. Internet check karo ya https link se kholo.'); } }, 10000);
 window.addEventListener('error', e => { if (!bootDone && window.__say) window.__say('Error: ' + e.message); });
 window.addEventListener('unhandledrejection', e => { if (!bootDone && window.__say) window.__say('Error: ' + ((e.reason && e.reason.message) || e.reason)); });
@@ -466,7 +466,7 @@ const views = {
   home() {
     const p = S.profile, first = (p.name || '').trim().split(' ')[0] || 'there';
     const chips = { all: 'All', watch: 'Watch & Earn', install: 'Install & Earn', survey: 'Survey', channel: 'Join Channel', review: 'Rate & Review', daily: 'Daily' };
-    const list = activeTasks().filter(t => S.cat === 'all' || t.type === S.cat).filter(t => t.type === 'daily' || taskState(t) !== 'done').sort((a, b) => (b.premium ? 1 : 0) - (a.premium ? 1 : 0));
+    const list = activeTasks().filter(t => S.cat === 'all' || t.type === S.cat).filter(t => t.type === 'daily' || taskState(t) !== 'done').sort((a, b) => (isPrem(b) ? 1 : 0) - (isPrem(a) ? 1 : 0));
     const card = (t, i) => {
       const [label, icon] = TYPES[t.type] || TYPES.watch, st = taskState(t);
       const pill = (cls, ic, tx) => `<span class="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${cls}"><i class="fa-solid ${ic}"></i>${tx}</span>`;
@@ -494,7 +494,7 @@ const views = {
       <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Categories</h2>
       <div class="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4">${Object.entries(chips).map(([k, l]) => `<button data-act="cat" data-v="${k}" class="shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${S.cat === k ? 'border-indigo-600 bg-indigo-600 text-white' : 'glass-chip text-slate-600'}">${l}</button>`).join('')}</div>
       <div class="mb-3 flex items-center justify-between"><h2 class="text-base font-bold">Available Tasks</h2><span class="text-xs font-medium text-slate-400">${list.length} task(s)</span></div>
-      ${!S._loaded.tasks ? skeleton() : list.length ? `<div class="space-y-3 stagger">${list.map(card).join('')}</div>` : emptyBox('fa-list-check', 'No tasks available', 'New tasks are added regularly. Please check back soon.')}`;
+      ${!S._loaded.tasks ? skeleton() : list.length ? `<div class="space-y-3 stagger">${list.some(isPrem) ? '<p class="text-[11px] font-extrabold uppercase tracking-widest text-amber-600"><i class="fa-solid fa-crown mr-1"></i>Premium</p>' : ''}${list.filter(isPrem).map(card).join('')}${list.some(isPrem) && list.some(t => !isPrem(t)) ? '<p class="pt-1 text-[11px] font-extrabold uppercase tracking-widest text-slate-400">More tasks</p>' : ''}${list.filter(t => !isPrem(t)).map(card).join('')}</div>` : emptyBox('fa-list-check', 'No tasks available', 'New tasks are added regularly. Please check back soon.')}`;
   },
 
   task(id) {
@@ -1512,7 +1512,6 @@ const isOtherMedia = e => e.target instanceof HTMLMediaElement && e.target !== B
 document.addEventListener('play', e => { if (isOtherMedia(e)) bgmApply(); }, true);
 document.addEventListener('pause', e => { if (isOtherMedia(e)) setTimeout(bgmApply, 60); }, true);
 document.addEventListener('ended', e => { if (isOtherMedia(e)) setTimeout(bgmApply, 60); }, true);
-setInterval(() => { if (S.user && musicOn()) bgmApply(); }, 2000);
 musicRow = function () {
   if (!(S.bgm && S.bgm.enabled)) return '';
   const tracks = bgmList(); if (!tracks.length) return '';
@@ -1593,7 +1592,6 @@ function updateFab() {
   btn.innerHTML = `<i class="fa-solid ${on ? 'fa-music' : 'fa-volume-xmark'}"></i>`;
   btn.title = on ? 'Music on (tap to turn off)' : 'Music off (tap to turn on)';
 }
-setInterval(updateFab, 1500);
 
 
 // ================= TaskEarnPro 2.0: notifications panel =================
@@ -1604,7 +1602,6 @@ function updateBell() {
   const dot = document.getElementById('bellDot'); if (!dot) return;
   const n = notifUnread(); dot.textContent = n > 9 ? '9+' : String(n); dot.style.display = n ? '' : 'none';
 }
-setInterval(updateBell, 2000);
 function openNotifs() {
   let m = document.getElementById('notifPanel');
   if (!m) {
@@ -1767,12 +1764,10 @@ function notifGate() {
   document.body.appendChild(m);
 }
 setTimeout(notifGate, 1500);
-setInterval(notifGate, 4000);
 function notifyNew() {
   if (!S.user || !notifGranted() || !('Notification' in window)) return;
   notifList().forEach(n => { if ((n.ts || 0) > S._notifAt && !S._notified[n.id]) { S._notified[n.id] = 1; try { new Notification(n.title || 'TaskEarnPro', { body: n.message || '' }); } catch (_) {} } });
 }
-setInterval(notifyNew, 3000);
 // ---- profile picture (square, small, stored under photos/<uid>)
 function fileToSquare(file) {
   return new Promise((res, rej) => {
@@ -1861,7 +1856,6 @@ function mountWebBanner() {
   s2.src = 'https://www.highrevenueformat.com/3adf208484cd4f9b938e7d972b113d2f/invoke.js';
   inner.appendChild(s2);
 }
-setInterval(() => { mountGiftFab(); mountWebBanner(); }, 3000);
 
 
 // ================= v17: old redeem system, compact stats, anime avatars, gift box, leaderboard =================
@@ -1992,7 +1986,7 @@ function typeLogo(t, size) {
 // Hot Offer popup: on every app open (after the notification popup)
 S._hoShown = false;
 function hotOfferGate() {
-  if (S._hoShown || !S.user || !S.profile || document.getElementById('notifAsk') || document.getElementById('hotOfferPop')) return;
+  if (S._hoShown || !S.user || !S.profile || document.getElementById('notifAsk') || document.getElementById('approvalPop') || document.getElementById('hotOfferPop')) return;
   S._hoShown = true;
   const m = document.createElement('div');
   m.id = 'hotOfferPop';
@@ -2010,7 +2004,49 @@ function hotOfferGate() {
   });
   document.body.appendChild(m);
 }
-setInterval(hotOfferGate, 1500);
+
+
+// ================= v20: speed, premium on top, approved-task popup =================
+const isPrem = t => t.premium === true || t.premium === 'true' || t.premium === 1;
+// photos and activity are loaded only on the pages that show them
+function ensurePhotos() { if (S._ph || !S.user) return; S._ph = true; listen('photos', 'photos'); }
+window.addEventListener('hashchange', () => { if (/#\/(leaderboard|profile)/.test(location.hash)) ensurePhotos(); });
+// Approved-task popup (on app open, once per approval). Text is set in APPROVAL_TEXT.
+const APPROVAL_TITLE = 'Task approved!';
+const APPROVAL_TEXT = 'Aapka task "{task}" approve ho gaya hai. {reward} aapke wallet mein add ho gaya hai.';
+function approvalGate() {
+  if (!S.user || !S.profile || document.getElementById('approvalPop') || document.getElementById('notifAsk')) return;
+  const key = 'te_seen_ok', approved = Object.entries(S.ut || {}).map(([tid, r]) => ({ tid, ...r })).filter(r => r.status === 'approved');
+  if (lsGet(key) === null) { lsSet(key, JSON.stringify(approved.map(r => r.tid + '|' + (r.ts || 0)))); return; }   // old approvals: do not show
+  const seen = new Set(JSON.parse(lsGet(key) || '[]'));
+  const rec = approved.find(r => !seen.has(r.tid + '|' + (r.ts || 0)));
+  if (!rec) return;
+  seen.add(rec.tid + '|' + (rec.ts || 0)); lsSet(key, JSON.stringify([...seen].slice(-300)));
+  const task = (S.tasks && S.tasks[rec.tid] && S.tasks[rec.tid].title) || rec.title || 'Task', reward = money(rec.reward || 0);
+  const m = document.createElement('div');
+  m.id = 'approvalPop';
+  m.style.cssText = 'position:fixed;inset:0;z-index:93;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.7)';
+  m.innerHTML = `<div class="${CARD} pop-in relative w-full max-w-sm overflow-hidden rounded-3xl p-6 text-center">
+    <span class="tick mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-4xl text-white shadow-xl"><i class="fa-solid fa-check"></i></span>
+    <h3 class="mt-4 text-xl font-extrabold">${esc(APPROVAL_TITLE)}</h3>
+    <p class="mt-2 text-sm text-slate-600">${esc(APPROVAL_TEXT.replace('{task}', task).replace('{reward}', reward))}</p>
+    <button data-ap="wallet" class="btn-primary mt-5 w-full rounded-xl py-3.5 text-sm font-bold text-white">Wallet dekho</button>
+    <button data-ap="close" class="mt-2 w-full py-2 text-sm font-semibold text-slate-500">OK</button></div>`;
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-ap]');
+    if (e.target === m || (b && b.dataset.ap === 'close')) m.remove();
+    if (b && b.dataset.ap === 'wallet') { m.remove(); location.hash = '#/wallet'; }
+  });
+  document.body.appendChild(m);
+}
+// one timer for the small UI updates
+function uiTick() {
+  if (!S.user) { notifGate(); return; }
+  if (/#\/(leaderboard|profile)/.test(location.hash)) ensurePhotos();
+  if (S.user && musicOn()) bgmApply();
+  updateFab(); updateBell(); notifGate(); notifyNew(); approvalGate(); hotOfferGate(); mountGiftFab(); mountWebBanner();
+}
+setInterval(uiTick, 2000);
 
 // ---- click / submit hooks used by the main handlers
 function extClick(b, a) {
@@ -2080,7 +2116,7 @@ async function boot(u) {
   listen('tasks', 'tasks'); listen('taskStats', 'stats'); listen('userTasks/' + uid, 'ut'); listen('withdrawals/' + uid, 'wd'); listen('referrals/' + uid, 'refs');
   listen('', 'tx', query(ref(db, 'transactions/' + uid), limitToLast(300)));
   listen('promos/' + uid, 'promos'); listen('', 'lb', query(ref(db, 'leaderboard'), orderByChild('earned'), limitToLast(1000)));
-  listen('deposits/' + uid, 'dep'); listen('ads', 'ads'); listen('partners', 'partners'); listen('extras', 'extras'); listen('bgmusic', 'bgm'); listen('contests', 'contests'); listen('contestBoard', 'cboard'); listen('contacts', 'contacts'); listen('bgmTracks', 'bgmTracks'); listen('contestJoin', 'cjoin'); listen('notifications', 'notifs'); listen('homeBanners', 'banners'); listen('activity', 'activity'); listen('pubStats', 'pubStats'); listen('giftAvail', 'giftAvail'); listen('photos', 'photos');
+  listen('deposits/' + uid, 'dep'); listen('ads', 'ads'); listen('partners', 'partners'); listen('extras', 'extras'); listen('bgmusic', 'bgm'); listen('contests', 'contests'); listen('contestBoard', 'cboard'); listen('contacts', 'contacts'); listen('bgmTracks', 'bgmTracks'); listen('contestJoin', 'cjoin'); listen('notifications', 'notifs'); listen('homeBanners', 'banners'); listen('pubStats', 'pubStats');
   unsubs.push(onValue(ref(db, `extraUse/${uid}/${todayStr()}`), x => { S.xu = x.val() || {}; render(); }, () => {}));
   unsubs.push(onValue(ref(db, `adViews/${uid}/${todayStr()}`), x => { S.advToday = x.val() || 0; render(); }, () => {}));
   unsubs.push(onValue(ref(db, 'users/' + uid), s => { const v = s.val(); if (!v) return; if (v.status === 'blocked') { S.authErr = 'Your account has been blocked. Please contact support.'; signOut(auth); return; } S.profile = v; render(); }));
