@@ -213,6 +213,15 @@
   #bslider img{width:100%!important;height:170px!important;aspect-ratio:auto!important;object-fit:cover;display:block}
   .tick-line{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:9px 14px;border-radius:14px;background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.9)}
   body.has-web-banner #vbox{margin-bottom:12px}
+  /* v23 smooth motion */
+  html,body{-webkit-font-smoothing:antialiased;text-rendering:optimizeSpeed}
+  body,#view,#app{touch-action:manipulation}
+  #view{contain:layout paint}
+  .card,.glass-chip,.btn,.tick-line,.pop-in,.phone-anim,[data-act]{will-change:transform,opacity;transform:translateZ(0);backface-visibility:hidden}
+  .tick-line{transition:opacity .25s ease}
+  #bslider img{transition:transform .6s cubic-bezier(.22,.8,.25,1)}
+  img{image-rendering:auto}
+  @media (max-width:640px){ .backdrop-blur-xl,.backdrop-blur-2xl{backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important} }
 </style>
 </head>
 <body class="text-slate-800 antialiased">
@@ -765,6 +774,7 @@ const adInline = () => { const a = S.ads || {}; const h = a.banner_enabled && a.
 function rewardedCard() {
   const a = S.ads || {}; if (!a.rewarded_enabled) return '';
   const left = Math.max(0, (a.rewarded_limit || 10) - (S.advToday || 0));
+  return '';   // Watch Ad & Earn card removed from home
   return `<button data-act="rewarded" class="glass-chip mb-6 flex w-full items-center gap-3 rounded-2xl p-3 text-left"><span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600"><i class="fa-solid fa-circle-play"></i></span><span class="min-w-0 flex-1"><span class="block text-sm font-bold">Watch Ad &amp; Earn</span><span class="block text-xs text-slate-500">+${esc(money(a.rewarded_reward || 100))} per ad &middot; ${left} left today</span></span><i class="fa-solid fa-chevron-right text-xs text-slate-400"></i></button>`;
 }
 function modal(html) {
@@ -2087,6 +2097,33 @@ views.home = function () { return tickerHTML() + _homeV21(); };
 const _uiTickV20 = uiTick;
 uiTick = function () { _uiTickV20(); if (S.user) injectCodeBox(); };
 listen('feed', 'feed');
+
+
+// ================= v22: notices (coins removed by admin) =================
+S.notices = S.notices || {};
+function noticeGate() {
+  if (!S.user) return;
+  if (!S._nListen) { S._nListen = true; listen('notices/' + S.user.uid, 'notices'); }
+  const list = Object.entries(S.notices || {}).map(([id, v]) => ({ id, ...v })).filter(x => x && x.msg);
+  if (!list.length || document.getElementById('noticePop')) return;
+  const n = list[0];
+  const m = document.createElement('div');
+  m.id = 'noticePop';
+  m.style.cssText = 'position:fixed;inset:0;z-index:98;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.72)';
+  m.innerHTML = `<div class="${CARD} pop-in w-full max-w-sm rounded-3xl p-6 text-center">
+    <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-3xl text-white shadow-xl"><i class="fa-solid fa-circle-info"></i></span>
+    <h3 class="mt-4 text-xl font-extrabold">Important notice</h3>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">${esc(n.msg)}</p>
+    <button data-nt="ok" class="btn-primary mt-5 w-full rounded-xl py-3.5 text-sm font-bold text-white">OK, samajh gaya</button></div>`;
+  m.addEventListener('click', e => {
+    if (!e.target.closest('[data-nt=ok]')) return;
+    m.remove();
+    remove(ref(db, 'notices/' + S.user.uid + '/' + n.id)).catch(() => {});
+  });
+  document.body.appendChild(m);
+}
+const _uiTickV21 = uiTick;
+uiTick = function () { _uiTickV21(); noticeGate(); };
 
 // ---- click / submit hooks used by the main handlers
 function extClick(b, a) {
