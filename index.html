@@ -372,7 +372,7 @@ async function completeTask(id, file, verified) {
       await set(ref(db, `userTasks/${uid}/${id}`), autoOk ? { ...rec, status: 'approved', auto: true } : { ...rec, status: 'pending' });
       if (autoOk && rec.reward > 0) await credit(uid, rec.reward, 'Task completed: ' + t.title, true);           // one record per user+task = no duplicates
       await runTransaction(ref(db, `taskStats/${id}`), c => (c || 0) + 1); await runTransaction(ref(db, 'pubStats/tasks/' + todayStr()), c => (c || 0) + 1).catch(() => {});
-      flash('success', autoOk ? 'Screenshot verified. Reward added to your wallet.' : 'Screenshot could not be verified automatically. It is pending admin review.');
+      flash('success', autoOk ? 'Screenshot verified. Reward added to your wallet.' : 'Proof submitted. Aapka task 12 se 24 ghante me complete ya reject ho jayega.');
     } else {
       await set(ref(db, `userTasks/${uid}/${id}`), { ...rec, status: 'approved' });          // rules reject a second claim
       if (rec.reward > 0) await credit(uid, rec.reward, t.type === 'daily' ? 'Daily check-in reward' : 'Task completed: ' + t.title, true);
@@ -540,7 +540,7 @@ const views = {
             <input type="file" name="proof" accept="image/jpeg,image/png,image/webp" required class="block w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700">
             <p class="mt-2 text-xs text-slate-500">JPG, PNG or WEBP. Maximum 8 MB.</p><button type="submit" class="${BTN} mt-4">Submit for Review</button></form>`
         : `<button data-act="complete" data-id="${id}" class="${BTN}"><i class="fa-solid ${t.type === 'daily' ? 'fa-calendar-check' : 'fa-circle-check'}"></i>${t.type === 'daily' ? 'Claim Daily Reward' : 'Complete Task'}</button>`;
-    } else if (st === 'pending') action = `<div class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"><i class="fa-solid fa-clock mt-0.5 text-amber-500"></i><span>Proof submitted. Waiting for admin review.</span></div>`;
+    } else if (st === 'pending') action = `<div class="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800"><i class="fa-solid fa-clock mt-0.5 text-amber-500"></i><span>Aapka proof submit ho gaya hai. Task 12 se 24 ghante me complete ya reject ho jayega.</span></div>`;
     else if (st === 'done') action = `<div class="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><i class="fa-solid fa-circle-check mt-0.5 text-emerald-500"></i><span>${t.type === 'daily' ? 'Reward claimed today. Come back tomorrow.' : 'You have already completed this task.'}</span></div>`;
     else action = `<div class="flex items-start gap-3 rounded-2xl border border-slate-200 bg-slate-100 p-4 text-sm text-slate-600"><i class="fa-solid fa-ban mt-0.5"></i><span>This task has reached its completion limit.</span></div>`;
     return `${backBtn('#/home', 'Task Details')}<div class="overflow-hidden ${CARD}"><div class="h-40 w-full bg-indigo-50">${t.cover ? `<img src="${t.cover}" alt="" class="h-full w-full object-cover">` : `${typeLogo(t, "lg")}`}</div>
@@ -2124,6 +2124,27 @@ function noticeGate() {
 }
 const _uiTickV21 = uiTick;
 uiTick = function () { _uiTickV21(); noticeGate(); };
+
+
+// ================= v24: referral code box, Hindi steps on the task page =================
+function injectTaskExtras() {
+  const m = location.hash.match(/^#\/task\/(.+)$/); if (!m) return;
+  const t = S.tasks[m[1]]; if (!t || document.getElementById('vextra') || (!t.refCode && !t.stepsHi)) return;
+  const target = document.querySelector('#view form[data-form=proof]') || document.querySelector('#view [data-act=complete]') || document.querySelector('#view [data-act=start]');
+  if (!target) return;
+  let html = '';
+  if (t.refCode) html += `<div class="${CARD} mb-3 p-4"><p class="mb-2 text-sm font-bold"><i class="fa-solid fa-ticket mr-1 text-amber-500"></i>Referral code</p><div class="flex items-center gap-2"><code class="flex-1 truncate rounded-xl bg-slate-100 px-3 py-2.5 text-base font-bold tracking-wider">${esc(t.refCode)}</code><button id="copyRef" data-code="${esc(t.refCode)}" class="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white">Copy</button></div></div>`;
+  if (t.stepsHi) html += `<div class="${CARD} mb-3 p-4"><button id="hiBtn" class="text-sm font-bold text-indigo-600"><i class="fa-solid fa-language mr-1"></i>Hindi mein steps dekhein</button><ol id="hiSteps" class="mt-3 hidden list-decimal space-y-2 pl-5 text-sm text-slate-700">${String(t.stepsHi).split('\n').filter(Boolean).map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>`;
+  const wrap = document.createElement('div'); wrap.id = 'vextra'; wrap.innerHTML = html;
+  target.parentNode.insertBefore(wrap, target);
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('#copyRef');
+  if (c) navigator.clipboard && navigator.clipboard.writeText(c.dataset.code).then(() => { c.textContent = 'Copied!'; setTimeout(() => c.textContent = 'Copy', 1500); }).catch(() => {});
+  const hb = e.target.closest('#hiBtn'); if (hb) document.getElementById('hiSteps').classList.toggle('hidden');
+});
+const _uiTickV22 = uiTick;
+uiTick = function () { _uiTickV22(); if (S.user) injectTaskExtras(); };
 
 // ---- click / submit hooks used by the main handlers
 function extClick(b, a) {
